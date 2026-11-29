@@ -18,6 +18,8 @@ The Windows installer and Android test APK are public GitHub downloads. Open the
 | Android 8.0+ | [Download the Android test APK](https://github.com/SAM18-Bot/Mimo/releases/download/android-test-v1.1.0/Mimo-1.1.0-Android-debug.apk) | Open the APK on a test phone. It uses the verified development build’s debug signature. |
 | Promotional videos | [Download the promo kit](https://github.com/SAM18-Bot/Mimo/actions/runs/45913240450/artifacts/15160998421) | Extract the vertical and widescreen MP4s and the English captions. GitHub applies its artifact retention period. |
 
+Shared Focus features require both devices to use the same HTTPS server running Mimo 1.1.0 or later. The Windows Start menu also offers **Mimo (local account)** for a single-computer account. [Client setup](docs/clients.md)
+
 ## What Mimo does
 
 | During the study week | In Mimo |
