@@ -30,11 +30,11 @@ fun FocusScreen(modifier: Modifier, focusOnly: Boolean, onFocusOnly: (Boolean) -
     val scope = rememberCoroutineScope()
     var web by remember { mutableStateOf<WebView?>(null) }
     var disclosure by remember { mutableStateOf(false) }
-    fun trusted(view: WebView?) = view != null && view.url?.substringBefore('#') == page &&
+    fun trusted(view: WebView?) = view != null && web === view && view.url?.substringBefore('#') == page &&
         ApiClient.baseUrl == origin && TokenManager.getToken(context) == token
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri?.scheme != "content") return@rememberLauncherForActivityResult
-        scope.launch {
+        scope.launch(Dispatchers.Main.immediate) {
             val content = withContext(Dispatchers.IO) {
                 runCatching {
                     context.contentResolver.openInputStream(uri)?.use { stream ->
@@ -121,7 +121,7 @@ fun FocusScreen(modifier: Modifier, focusOnly: Boolean, onFocusOnly: (Boolean) -
                     }
                     override fun onPageFinished(view: WebView, url: String) {
                         if (!trusted(view)) return
-                        scope.launch {
+                        scope.launch(Dispatchers.Main.immediate) {
                             val choices = withContext(Dispatchers.IO) {
                                 val apps = context.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
                                     .distinctBy { it.activityInfo.packageName }.sortedBy { it.loadLabel(context.packageManager).toString() }
