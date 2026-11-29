@@ -126,7 +126,9 @@ def test_guard_pair_rotation_and_timed_lock(client, auth_headers, monkeypatch):
         json={"revision": 0, "lock_minutes": 1, "blocked_sites": ["Maps.Example.org"]},
     ).json()
     assert saved["policy"]["blocked_sites"] == ["maps.example.org"]
-    assert client.get("/focus/browser-policy", headers=first).json()["policy"] == saved["policy"]
+    browser_policy = client.get("/focus/browser-policy", headers=first).json()["policy"]
+    assert browser_policy["blocked_sites"] == saved["policy"]["blocked_sites"]
+    assert "apps" not in browser_policy and "multiwindow" not in browser_policy
     assert client.get("/focus/sharing", headers=first).status_code == 401
     assert client.put("/focus/policy", headers=auth_headers, json={"revision": 1}).status_code == 423
     now[0] += 61

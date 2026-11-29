@@ -38,7 +38,7 @@ document.querySelector("form").onsubmit = async (e) => {
     });
     if (!r.ok) throw Error("Check the server and pairing key.");
     const value = await r.json();
-    if (!value.policy || !Array.isArray(value.policy.apps))
+    if (!value.policy || !Array.isArray(value.policy.study_sites))
       throw Error("This server did not return Mimo focus limits.");
     await chrome.storage.local.set({
       origin: url.origin,

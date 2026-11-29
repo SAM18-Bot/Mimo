@@ -55,6 +55,29 @@ def minimize_foreground(app):
         win32gui.ShowWindow(hwnd, win32con.SW_MINIMIZE)
 
 
+def minimize_visible_apps(blocked, still_current):
+    """Minimize normal, visible top-level windows owned by the selected applications."""
+    import psutil
+    import pywintypes
+    import win32con
+    import win32gui
+    import win32process
+
+    def visit(hwnd, _):
+        if not win32gui.IsWindowVisible(hwnd) or win32gui.IsIconic(hwnd):
+            return True
+        try:
+            _, pid = win32process.GetWindowThreadProcessId(hwnd)
+            name = psutil.Process(pid).name().lower().removesuffix(".exe")
+            if name in blocked and still_current() and win32process.GetWindowThreadProcessId(hwnd)[1] == pid:
+                win32gui.ShowWindow(hwnd, win32con.SW_SHOWMINNOACTIVE)
+        except (psutil.Error, pywintypes.error):
+            pass
+        return True
+
+    win32gui.EnumWindows(visit, None)
+
+
 class ForegroundLimits:
     def __init__(self, folder=None):
         self.folder = folder or Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Mimo" / "focus"
@@ -64,6 +87,8 @@ class ForegroundLimits:
         self.day = None
         self.rules = {}
         self.until = 0
+        self.multiwindow = False
+        self.next_windows_check = 0
         self.poll = 0
         self.last_save = 0
         self.last_app = ""
@@ -103,6 +128,7 @@ class ForegroundLimits:
                 response.raise_for_status()
                 data = response.json()
                 self.rules = {r["app"].lower().removesuffix(".exe"): r for r in data["policy"]["apps"]}
+                self.multiwindow = data["policy"].get("multiwindow", False)
                 self.until = now + max(0, data["focus_until"] - data["server_now"])
             except (httpx.HTTPError, KeyError, TypeError, ValueError):
                 pass
@@ -120,6 +146,17 @@ class ForegroundLimits:
                 temp.replace(self.path)
                 self.last_save = now
         self.last_app, self.last_sample = app, now
+        if self.multiwindow and now < self.until and now >= self.next_windows_check:
+            self.next_windows_check = now + 4
+            blocked = {
+                name
+                for name, rule in self.rules.items()
+                if name not in ESSENTIAL
+                and (rule["during_focus"] or self.usage.get(name, 0) >= rule["minutes"] * 60)
+            }
+            if blocked:
+                minimize_visible_apps(blocked, still_current)
+                return
         rule = self.rules.get(app)
         if (
             rule

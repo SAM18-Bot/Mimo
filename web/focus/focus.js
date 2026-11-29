@@ -666,8 +666,14 @@
       "No shared summary yet.",
     );
   }
+  let navigation = 0;
   async function open(name) {
-    tab = tabs.includes(name) ? name : "session";
+    const current = ++navigation;
+    const selected = tabs.includes(name) ? name : "session";
+    tab = selected;
+    const section = el(selected);
+    section.inert = true;
+    section.setAttribute("aria-busy", "true");
     tabs.forEach((t) => (el(t).hidden = t !== tab));
     document
       .querySelectorAll("[data-tab]")
@@ -678,15 +684,34 @@
         ),
       );
     message("");
-    if (tab === "session") {
-      await refreshTimer();
-      await rooms(false);
+    try {
+      switch (selected) {
+        case "session":
+          await refreshTimer();
+          await rooms(false);
+          break;
+        case "rooms":
+          await rooms();
+          break;
+        case "plan":
+          await planner();
+          break;
+        case "guard":
+          await guards();
+          break;
+        case "progress":
+          await progress();
+          break;
+        case "sharing":
+          await sharing();
+          break;
+      }
+    } finally {
+      if (current === navigation) {
+        section.inert = false;
+        section.setAttribute("aria-busy", "false");
+      }
     }
-    if (tab === "rooms") await rooms();
-    if (tab === "plan") await planner();
-    if (tab === "guard") await guards();
-    if (tab === "progress") await progress();
-    if (tab === "sharing") await sharing();
   }
   async function boot(nativeToken) {
     if (nativeToken) {

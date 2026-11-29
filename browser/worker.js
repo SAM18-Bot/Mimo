@@ -121,11 +121,27 @@ async function inspect(tabId, url) {
   const result = MimoRules.decision(url, p, active, cfg.origin);
   let reason = result.reason;
   if (!reason && result.video) {
-    const authors = await videoAuthors(
-      result.video,
-      p.study_channels.some((c) => c.startsWith("UC")),
-    ).catch(() => []);
-    if (!authors.some((c) => MimoRules.channelMatches(c, p.study_channels)))
+    let authors = await chrome.tabs
+      .sendMessage(
+        tabId,
+        { type: "study-video-author", video: result.video },
+        { frameId: 0 },
+      )
+      .catch(() => []);
+    if (!Array.isArray(authors)) authors = [];
+    let matched = authors.some((c) =>
+      MimoRules.channelMatches(c, p.study_channels),
+    );
+    if (!matched) {
+      const verified = await videoAuthors(
+        result.video,
+        p.study_channels.some((c) => c.startsWith("UC")),
+      ).catch(() => []);
+      matched = verified.some((c) =>
+        MimoRules.channelMatches(c, p.study_channels),
+      );
+    }
+    if (!matched)
       reason = "This video’s channel could not be matched to your study list.";
   }
   if (

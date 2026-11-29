@@ -9,7 +9,22 @@
     "http://localhost/*",
     "http://127.0.0.1/*"
   ],
-  "background": { "service_worker": "worker.js" },
+  "background": {
+    "service_worker": "worker.js"
+  },
   "options_page": "options.html",
-  "action": { "default_title": "Mimo Focus settings" }
+  "action": {
+    "default_title": "Mimo Focus settings"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://m.youtube.com/*",
+        "https://youtube.com/*"
+      ],
+      "js": ["youtube.js"],
+      "run_at": "document_start"
+    }
+  ]
 }

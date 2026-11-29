@@ -202,7 +202,21 @@ def browser_policy(key: str = Header(..., alias="X-Mimo-Guard", max_length=100),
     state = db.query(FocusState).filter_by(guard_hash=hashlib.sha256(key.encode()).hexdigest()).first()
     if not state:
         raise HTTPException(401, "Pair this browser with Mimo.")
-    return policy_view(state, int(time.time()), db)
+    view = policy_view(state, int(time.time()), db)
+    browser_fields = {
+        "study_sites",
+        "blocked_sites",
+        "study_channels",
+        "browser_study",
+        "youtube_study",
+        "short_feeds",
+        "adult_filter",
+    }
+    return {
+        "server_now": view["server_now"],
+        "focus_until": view["focus_until"],
+        "policy": {name: value for name, value in view["policy"].items() if name in browser_fields},
+    }
 
 
 class GroupProfile(BaseModel):

@@ -56,6 +56,7 @@ def check_focus(browser, origin, width):
 
         def go(name):
             companion.locator(f'[data-tab="{name}"]').click()
+            expect(companion.locator("#" + name)).to_have_attribute("aria-busy", "false")
             assert companion.evaluate("document.documentElement.scrollWidth") <= width + 1
 
         go("rooms")
@@ -133,10 +134,23 @@ def check_extension(pw, origin):
             ).json()
             headers = {"Authorization": "Bearer " + credentials["access_token"]}
             key = context.request.post(origin + "/focus/browser-key", headers=headers).json()["key"]
-            policy = context.request.put(
+            configured = context.request.put(
                 origin + "/focus/policy",
                 headers=headers,
-                data={"revision": 0, "blocked_sites": ["distraction.example"]},
+                data={
+                    "revision": 0,
+                    "blocked_sites": ["distraction.example"],
+                    "youtube_study": True,
+                    "study_channels": ["@math"],
+                },
+            ).json()
+            assert configured["revision"] == 1
+            started = context.request.post(
+                origin + "/focus/timer", headers=headers, data={"revision": 0, "action": "start"}
+            )
+            assert started.ok
+            policy = context.request.get(
+                origin + "/focus/browser-policy", headers={"X-Mimo-Guard": key}
             ).json()
             worker.evaluate(
                 "([origin,key,value])=>chrome.storage.local.set({origin,key,saved:{value,received:Date.now()}})",
@@ -152,7 +166,27 @@ def check_extension(pw, origin):
             page.goto("http://distraction.example/")
             expect(page.get_by_role("heading", name="Focus limit reached")).to_be_visible()
             expect(page.locator("#reason")).to_contain_text("block list")
-            print("Installed Chromium extension allowed the study page and blocked a listed domain")
+            lecture = "https://www.youtube.com/watch?v=abcdefghijk"
+            context.route(
+                lecture,
+                lambda route: route.fulfill(
+                    content_type="text/html",
+                    body='<title>Study lecture</title><ytd-watch-flexy video-id="abcdefghijk"><div id="owner"><a href="/@Math">Math</a></div></ytd-watch-flexy>',
+                ),
+            )
+            page.goto(lecture)
+            expect(page).to_have_title("Study lecture")
+            authors = worker.evaluate(
+                """async url=>{
+                const [tab]=await chrome.tabs.query({url});
+                return chrome.tabs.sendMessage(tab.id,{type:'study-video-author',video:'abcdefghijk'},{frameId:0});
+            }""",
+                lecture,
+            )
+            assert "@Math" in authors
+            print(
+                "Installed Chromium extension allowed a study page, blocked a listed domain and read the fixture lecture's public author."
+            )
         finally:
             context.close()
 

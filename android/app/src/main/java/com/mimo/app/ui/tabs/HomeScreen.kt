@@ -72,7 +72,7 @@ fun PomodoroTimer() {
             next.timer?.let { minutes = it.minutes }
         }
     }
-    LaunchedEffect(api) {
+    LaunchedEffect(api, legacy) {
         while (!legacy) {
             try {
                 accept(api.focusTimer())
