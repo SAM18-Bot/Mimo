@@ -10,12 +10,12 @@ Mimo helps students fit study sessions around classes, keep track of deadlines a
 
 ## Downloads
 
-Use [GitHub Releases](https://github.com/SAM18-Bot/Mimo/releases) for published packages. To download a development build, sign in to GitHub, open a successful build on `main` and select the file under **Artifacts**.
+The Windows installer and Android test APK are public GitHub downloads. Open the link for your device.
 
 | Get | GitHub download | What to open |
 | --- | --- | --- |
-| Windows 64-bit | [Windows builds](https://github.com/SAM18-Bot/Mimo/actions/workflows/desktop.yml?query=branch%3Amain) · `Mimo-Windows-installer` | Extract the ZIP and run the Windows x64 installer. The portable bundle is available as `Mimo-Windows`. |
-| Android 8.0+ | [Android builds](https://github.com/SAM18-Bot/Mimo/actions/workflows/android.yml?query=branch%3Amain) · `Mimo-Android-debug` | Extract the ZIP and open `app-debug.apk` on the phone. This is the debug build. |
+| Windows 64-bit | [Download the Windows installer](https://github.com/SAM18-Bot/Mimo/releases/download/v1.1.0/Mimo-1.1.0-Windows-x64.exe) | Run the installer, then open Mimo from the Start menu. |
+| Android 8.0+ | [Download the Android test APK](https://github.com/SAM18-Bot/Mimo/releases/download/android-test-v1.1.0/Mimo-1.1.0-Android-debug.apk) | Open the APK on a test phone. It uses the verified development build’s debug signature. |
 | Promotional videos | [Download the promo kit](https://github.com/SAM18-Bot/Mimo/actions/runs/45913240450/artifacts/15160998421) | Extract the vertical and widescreen MP4s and the English captions. GitHub applies its artifact retention period. |
 
 ## What Mimo does

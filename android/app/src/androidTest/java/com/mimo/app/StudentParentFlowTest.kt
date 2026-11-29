@@ -2,6 +2,7 @@ package com.mimo.app
 
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -37,12 +39,20 @@ class StudentParentFlowTest {
     @get:Rule val ui = createEmptyComposeRule()
 
     private fun waitFor(matcher: SemanticsMatcher) {
+        // The device backend uses wall time. Advance one UI frame per poll so
+        // waiting for a response does not fast-forward the app's network polling.
+        val clock = ui.mainClock
+        val previous = clock.autoAdvance
+        clock.autoAdvance = false
         try {
             ui.waitUntil(30_000) {
+                clock.advanceTimeByFrame()
                 ui.onAllNodes(matcher).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
             }
         } catch (cause: ComposeTimeoutException) {
             throw AssertionError("Timed out waiting for ${matcher.description}", cause)
+        } finally {
+            clock.autoAdvance = previous
         }
     }
 
@@ -57,13 +67,16 @@ class StudentParentFlowTest {
         val fields = ui.onAllNodes(hasSetTextAction())
         fields[0].performTextInput(email)
         fields[1].performTextInput(password)
+        fields[1].performImeAction()
         click("Login")
     }
 
     private fun startAndResetTimer() {
         ui.onNode(hasText("50m")).performScrollTo().performClick()
-        waitFor(hasText("Start") and isEnabled())
-        ui.onNode(hasText("Start")).performScrollTo().performClick()
+        waitFor(hasText("50:00"))
+        val start = hasText("Start") and isEnabled()
+        waitFor(start)
+        ui.onNode(start).performScrollTo().assertIsDisplayed().performClick()
         waitFor(hasText("Pause"))
         click("Pause")
         waitFor(hasText("Resume") and isEnabled())

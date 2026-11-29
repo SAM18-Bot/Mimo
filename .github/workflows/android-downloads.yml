@@ -1,0 +1,181 @@
+name: Publish Android downloads from a release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published stable Mimo release
+        default: v1.1.0
+        required: true
+      android_run:
+        description: Successful Android App Build run on main for the release commit
+        required: true
+      distribution:
+        description: Android download to publish
+        type: choice
+        options: [testing, production]
+        default: testing
+
+permissions: {}
+concurrency:
+  group: android-downloads-${{ inputs.tag }}
+  cancel-in-progress: false
+env:
+  GH_REPO: ${{ github.repository }}
+  TAG: ${{ inputs.tag }}
+  ANDROID_RUN: ${{ inputs.android_run }}
+  DISTRIBUTION: ${{ inputs.distribution }}
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Verify the release tag and Android build
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$ANDROID_RUN" =~ ^[0-9]+$ ]]
+          gh release view "$TAG" --json isDraft,isPrerelease | jq -e '(.isDraft or .isPrerelease) | not'
+          sha=$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)
+          gh api "repos/$GH_REPO/actions/runs/$ANDROID_RUN" | jq -e --arg sha "$sha" --arg repo "$GH_REPO" '
+            .head_sha==$sha and .head_repository.full_name==$repo and .head_branch=="main" and
+            .path==".github/workflows/android.yml" and .conclusion=="success" and
+            (.event=="push" or .event=="workflow_dispatch")'
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.source.outputs.sha }}
+          path: released
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Build and check the release variant
+        working-directory: released/android
+        run: bash gradlew --no-daemon -I "$GITHUB_WORKSPACE/scripts/unsigned-android.gradle" :app:assembleRelease :app:testReleaseUnitTest :app:lintRelease
+      - name: Prepare Android packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$DISTRIBUTION" == testing ]]; then
+            gh run download "$ANDROID_RUN" -n Mimo-Android-debug -D "$RUNNER_TEMP/debug"
+            args+=(--debug-apk "$RUNNER_TEMP/debug/app-debug.apk")
+          fi
+          python3 scripts/package_android_downloads.py --version "${TAG#v}" --source released --output downloads "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-downloads
+          path: downloads/
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      SOURCE_SHA: ${{ needs.package.outputs.sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-downloads
+          path: downloads
+      - name: Confirm the release still points to the tested commit
+        run: test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$SOURCE_SHA"
+      - name: Publish the testing prerelease
+        if: inputs.distribution == 'testing'
+        working-directory: downloads
+        run: |
+          set -euo pipefail
+          preview="android-test-$TAG"
+          apk="Mimo-${TAG#v}-Android-debug.apk"
+          kit="Mimo-${TAG#v}-Android-signing-kit.zip"
+          sha256sum -c SHA256SUMS-Android.txt
+          refs=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$preview")
+          if jq -e --arg ref "refs/tags/$preview" 'any(.ref==$ref)' <<< "$refs" > /dev/null; then
+            test "$(gh api "repos/$GH_REPO/commits/$preview" --jq .sha)" = "$SOURCE_SHA"
+          fi
+          if gh release view "$preview" --json isPrerelease > "$RUNNER_TEMP/preview.json"; then
+            jq -e .isPrerelease "$RUNNER_TEMP/preview.json"
+            gh release download "$preview" -D "$RUNNER_TEMP/previous" -p "$apk" -p "$kit" -p SHA256SUMS-Android.txt
+            (cd "$RUNNER_TEMP/previous" && sha256sum -c SHA256SUMS-Android.txt)
+            cmp "$apk" "$RUNNER_TEMP/previous/$apk"
+          else
+            notes="$RUNNER_TEMP/testing.md"
+            cat > "$notes" <<NOTES
+          Open **$apk** on a test device running Android 8.0 or later. This development APK uses the debug certificate from the [verified Android build](https://github.com/$GH_REPO/actions/runs/$ANDROID_RUN).
+
+          Shared timers, rooms and limits require a Mimo server running the Focus release. Use **Change server** on the sign-in screen to select its HTTPS address. [Focus setup](https://github.com/$GH_REPO/blob/$TAG/docs/focus.md)
+
+          Maintainers can download **$kit** to sign the release variant offline with the project's private signing identity. **SHA256SUMS-Android.txt** covers both downloads.
+
+          [Windows installer and browser extension](https://github.com/$GH_REPO/releases/tag/$TAG)
+          NOTES
+            gh release create "$preview" "$apk" "$kit" SHA256SUMS-Android.txt --target "$SOURCE_SHA" --prerelease --latest=false \
+              --title "Mimo ${TAG#v} for Android · test download" --notes-file "$notes"
+          fi
+      - name: Sign and publish the production APK
+        if: inputs.distribution == 'production'
+        working-directory: downloads
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${KEYSTORE_BASE64:?Set ANDROID_KEYSTORE_BASE64}" "${KEYSTORE_PASSWORD:?Set KEYSTORE_PASSWORD}" "${KEY_ALIAS:?Set KEY_ALIAS}" "${KEY_PASSWORD:?Set KEY_PASSWORD}"
+          signer="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          key="$RUNNER_TEMP/mimo.keystore"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$key"
+          apk="Mimo-${TAG#v}-Android.apk"
+          "$signer" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD --v4-signing-enabled false --out "$apk" Mimo-unsigned.apk
+          "$signer" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/cert"
+          if grep -Fq 'CN=Android Debug' "$RUNNER_TEMP/cert"; then
+            echo 'A production signing identity is required.' >&2
+            exit 1
+          fi
+          gh release view "$TAG" --json assets > "$RUNNER_TEMP/assets.json"
+          if jq -e --arg name "$apk" '.assets | any(.name==$name)' "$RUNNER_TEMP/assets.json" >/dev/null; then
+            gh release download "$TAG" -p "$apk" -D "$RUNNER_TEMP/published"
+            "$signer" verify --print-certs "$RUNNER_TEMP/published/$apk" > "$RUNNER_TEMP/published-cert"
+            diff <(grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/cert") <(grep 'certificate SHA-256 digest:' "$RUNNER_TEMP/published-cert")
+            aapt="$ANDROID_HOME/build-tools/34.0.0/aapt"
+            diff <("$aapt" dump badging "$apk") <("$aapt" dump badging "$RUNNER_TEMP/published/$apk")
+            cp "$RUNNER_TEMP/published/$apk" "$apk"
+          else
+            gh release upload "$TAG" "$apk"
+          fi
+          sha256sum "$apk" > "$apk.sha256"
+          if jq -e --arg name "$apk.sha256" '.assets | any(.name==$name)' "$RUNNER_TEMP/assets.json" >/dev/null; then
+            gh release download "$TAG" -p "$apk.sha256" -D "$RUNNER_TEMP/checksum"
+            cmp "$apk.sha256" "$RUNNER_TEMP/checksum/$apk.sha256"
+          else
+            gh release upload "$TAG" "$apk.sha256"
+          fi
+          gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/notes.md"
+          if grep -q '^The production Android APK is pending signing\.' "$RUNNER_TEMP/notes.md"; then
+            sed '/^The production Android APK is pending signing\./{s/.*/The signed production Android APK is available under Assets./;n;/^https:\/\/github\.com\/.*\/actions\/runs\/[0-9]*$/d;}' \
+              "$RUNNER_TEMP/notes.md" > "$RUNNER_TEMP/signed-notes.md"
+            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/signed-notes.md"
+          fi

@@ -1,10 +1,10 @@
 # Windows and Android clients
 
-For prebuilt files, sign in to GitHub and follow [Downloads](../README.md#downloads). Both clients use the same student account when they point to the same Mimo server.
+Get the installer or Android testing APK from [Downloads](../README.md#downloads). Both clients use the same student account when they point to the same Mimo server.
 
 ## Windows
 
-Extract the whole `Mimo-Windows` artifact into one folder and open `Mimo.exe`. Keep the executable next to its bundled libraries. The app opens the dashboard and runs a tray tracker. During a scheduled study block, the tracker can close a distracting process after its configured time limit.
+Run the x64 installer and launch **Mimo** from the Start menu. If using the portable `Mimo-Windows` artifact, extract the whole ZIP into one folder and open `Mimo.exe` next to its bundled libraries. The app opens the dashboard and runs a tray tracker. During a scheduled study block, the tracker can close a distracting process after its configured time limit.
 
 The client defaults to the hosted Mimo service. To use your own deployment, set the server origin before launching the executable.
 
@@ -30,7 +30,7 @@ Distribute the complete `dist/Mimo/` directory. To run the desktop app from the 
 
 ## Android
 
-The native app supports Android 8.0 and later. Extract the Android debug artifact and tap `app-debug.apk` on the phone. To use your own backend, choose **Change server** on the sign-in screen and enter an HTTPS origin.
+The native app supports Android 8.0 and later. Open the Android test APK from Downloads on the phone. If using an Actions artifact, extract the ZIP first. To use your own backend, choose **Change server** on the sign-in screen and enter an HTTPS origin.
 
 Usage Access enables app-usage tracking. Notification permission enables study reminders on Android versions that request it. Students can continue into the app without granting either permission. A parent account opens the parent view and uses a student invite code to link the accounts.
 
@@ -48,6 +48,8 @@ On Windows, use `gradlew.bat`. The debug APK is at `android/app/build/outputs/ap
 ### Signed Android release
 
 The [Android workflow](../.github/workflows/android.yml) can build a signed APK when the repository has the existing release keystore and credentials configured in Actions secrets. It reads `ANDROID_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`. Run the workflow manually on `main` with **Build a signed release APK** selected. The workflow verifies the signature and uploads `Mimo-Android-release`. Updates to an installed release must use its original signing identity.
+
+For an existing published version, run **Publish Android downloads from a release** on `main`. Enter the stable tag and the successful Android App Build run ID for that exact commit. Choose **testing** to publish the original debug APK and an offline signing kit, or **production** to attach an owner-signed APK to the stable release using the same secrets. This workflow builds the tagged source even after development has moved on. [Offline signing instructions](android-signing.md)
 
 
 ## Focus on Windows and Android
