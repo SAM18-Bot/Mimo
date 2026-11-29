@@ -45,4 +45,6 @@ auth=(--header "Authorization: Bearer $token")
 status=$("${request[@]}" "${auth[@]}" --request PUT --json '{"api_key":""}' \
     --output /dev/null --write-out '%{http_code}' "$origin/auth/me/gemini-key")
 test "$status" = 204
-echo "Production image passed startup, registration, check-in questions and account-key update."
+"${request[@]}" "${auth[@]}" "$origin/focus/timer" | jq -e '.revision == 0 and .timer == null' >/dev/null
+"${request[@]}" "${auth[@]}" --json '{"action":"start","revision":0,"minutes":1}' "$origin/focus/timer" | jq -e '.timer.phase == "focus"' >/dev/null
+echo "Production image passed startup, registration, check-ins, account keys and the shared timer."

@@ -681,6 +681,7 @@
 
   </style>
   <script src="/static/session.js"></script>
+  <script src="/static/focus/clock.js"></script>
 </head>
 <body>
 
@@ -697,6 +698,7 @@
           <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
           <span class="nav-text">Dashboard</span>
         </a>
+        <a href="/focus" class="nav-item"><span>Focus</span></a>
         <a href="/schedule" class="nav-item">
           <i data-lucide="calendar" class="w-4 h-4"></i>
           <span class="nav-text">Schedule</span>
@@ -966,7 +968,7 @@
           <div class="card-header">
             <div class="card-label">
               <i data-lucide="timer" class="w-4 h-4 icon-sm"></i>
-              <span>Focus Timer</span>
+              <a href="/focus">Focus Timer ↗</a>
             </div>
             <div class="flex gap-1 bg-pill p-1 rounded-lg">
               <button class="text-[10px] font-bold px-2 py-0.5 rounded bg-card text-primary" onclick="setTimerMode('pomodoro')">25m</button>
@@ -1458,6 +1460,7 @@
        2. REST API DATA LOADERS
        ═══════════════════════════════════════════════════════════════════════════ */
     async function loadInitialData() {
+      syncQuickClock();
       await Promise.allSettled([
         fetchStats(),
         fetchHistory(),
@@ -1665,6 +1668,13 @@
         case 'reminder':
           showToast('🔔 ' + (msg.message || msg.text || 'Reminder'));
           if (window.pywebview?.api?.show_notification) { window.pywebview.api.show_notification('Reminder', msg.message || msg.text || 'Reminder'); }
+          break;
+        case 'focus_phase':
+          if (msg.message) {
+            showToast(msg.message);
+            if(localStorage.getItem('mimo_focus_alerts')==='yes')
+              window.pywebview?.api?.show_notification?.('Mimo Focus',msg.message);
+          }
           break;
         case 'todo_reminder':
           showToast('🔔 ' + (msg.message || msg.text || 'To-Do Reminder'));
@@ -2300,7 +2310,60 @@
     /* ═══════════════════════════════════════════════════════════════════════════
        8. FOCUS SESSION TIMER CONTROLLER
        ═══════════════════════════════════════════════════════════════════════════ */
+    const quickClock = new MimoClock(async (path, method="GET", body) => {
+      const r=await mimoFetch(path,{method,redirect:"error",cache:"no-store",
+        headers: body ? {"Content-Type":"application/json"} : {}, body: body ? JSON.stringify(body) : undefined});
+      if(!r.ok){
+        const problem=await r.json().catch(()=>({}));
+        const error=new Error(problem.detail || "Could not sync the focus timer.");
+        error.status=r.status; throw error;
+      }
+      return r.json();
+    });
+    let localClock=false, clockBusy=false;
+    function drawQuickClock(){
+      if(localClock || !quickClock.state)return;
+      const t=quickClock.snapshot(), running=t && t.since!==null;
+      const seconds=t ? (t.mode==="stopwatch"?t.elapsed:t.remaining) : S.timer.durationSeconds;
+      const text=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+      document.getElementById("timer-display").textContent=text;
+      document.getElementById("sidebar-timer-status").textContent=t ? text+" "+(running?t.phase:"Paused") : "Idle";
+      const start=document.getElementById("timer-start-btn");
+      start.textContent=t?(running?"Pause Focus":"Resume Focus"):"Start Focus";
+      document.getElementById("timer-mode-lbl").textContent=t ? t.tag+" · "+t.phase : (S.timer.mode==="pomodoro"?"Pomodoro Session":"Deep Work Session");
+      const lock=t && t.strict_until>quickClock.state.server_now+(performance.now()-quickClock.received)/1000;
+      start.disabled=clockBusy || Boolean(lock);
+      document.querySelector(".timer-btn.reset").disabled=clockBusy || Boolean(lock);
+    }
+    async function syncQuickClock(){
+      if(localClock || !localStorage.getItem("mimo_token") || document.hidden)return;
+      try{await quickClock.read();drawQuickClock();}
+      catch(e){if(e.status===404 && !quickClock.state)localClock=true;}
+    }
+    async function quickAction(action){
+      if(clockBusy)return;
+      clockBusy=true;
+      try{
+        await quickClock.change(action,{minutes:S.timer.durationSeconds/60});
+      }catch(e){showToast(e.message);await syncQuickClock();}
+      finally{clockBusy=false;drawQuickClock();}
+    }
+    function toggleTimer(){
+      if(localClock)return toggleLocalTimer();
+      const t=quickClock.snapshot();
+      return quickAction(t?(t.since===null?"resume":"pause"):"start");
+    }
+    function resetTimer(){
+      if(localClock)return resetLocalTimer();
+      if(quickClock.state?.timer)return quickAction("finish");
+      drawQuickClock();
+    }
+    setInterval(drawQuickClock,500);
+    setInterval(syncQuickClock,5000);
+    document.addEventListener("visibilitychange",syncQuickClock);
+
     function setTimerMode(mode) {
+      if (quickClock.state?.timer) return;
       S.timer.mode = mode;
       S.timer.durationSeconds = mode === 'pomodoro' ? 1500 : 3000;
       S.timer.elapsedSeconds = 0;
@@ -2309,7 +2372,7 @@
       updateTimerDisplay();
     }
 
-    function toggleTimer() {
+    function toggleLocalTimer() {
       const btn = document.getElementById('timer-start-btn');
       if (S.timer.running) {
         clearInterval(S.timer.intervalId);
@@ -2331,7 +2394,7 @@
       }
     }
 
-    function resetTimer() {
+    function resetLocalTimer() {
       clearInterval(S.timer.intervalId);
       S.timer.running = false;
       S.timer.elapsedSeconds = 0;

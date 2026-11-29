@@ -127,6 +127,10 @@ def _resolve_server_url():
 
 SERVER_URL, RUN_LOCAL_SERVER = _resolve_server_url()
 
+if RUN_LOCAL_SERVER and getattr(sys, "frozen", False) and sys.platform == "win32":
+    from desktop.local_config import configure_local_install
+    configure_local_install()
+
 # ══════════════════════════════════════════════════════════════════════════
 # Step 1 — Single instance
 # ══════════════════════════════════════════════════════════════════════════

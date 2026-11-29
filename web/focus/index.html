@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Focus · Mimo</title>
+    <link rel="stylesheet" href="/static/focus/focus.css" />
+    <script defer src="/static/focus/clock.js"></script>
+    <script defer src="/static/focus/focus.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="/" id="home">← Dashboard</a><strong>Mimo</strong
+      ><span>Focus</span>
+    </header>
+    <main>
+      <div class="heading">
+        <div>
+          <h1>Focus</h1>
+          <p id="companion">Choose what you want to work on.</p>
+        </div>
+      </div>
+      <nav aria-label="Focus tools">
+        <button data-tab="session">Timer</button
+        ><button data-tab="plan">Planner</button
+        ><button data-tab="rooms">Study rooms</button
+        ><button data-tab="guard">Limits</button
+        ><button data-tab="progress">Progress</button
+        ><button data-tab="sharing">Sharing</button>
+      </nav>
+      <p id="message" role="status" hidden></p>
+      <section id="session">
+        <div class="columns">
+          <div class="clock-card">
+            <span id="phase">Ready to focus</span
+            ><output id="digits" aria-label="Timer">25:00</output>
+            <progress
+              id="clock-progress"
+              max="1"
+              value="0"
+              aria-label="Session progress"
+            ></progress>
+            <p id="clock-detail"></p>
+            <div class="buttons">
+              <button id="run" class="primary">Start session</button
+              ><button id="finish" hidden>Finish</button>
+            </div>
+          </div>
+          <form id="session-form" class="panel">
+            <h2>Session settings</h2>
+            <label
+              >Mode<select id="mode">
+                <option value="countdown">Countdown</option>
+                <option value="pomodoro">Pomodoro</option>
+                <option value="stopwatch">Stopwatch</option>
+              </select></label
+            >
+            <label
+              >Study tag<input id="tag" maxlength="80" value="Study"
+            /></label>
+            <div class="fields">
+              <label
+                >Focus minutes<input
+                  id="minutes"
+                  type="number"
+                  min="1"
+                  max="360"
+                  value="25"
+              /></label>
+              <label class="cycle" hidden
+                >Rounds<input
+                  id="rounds"
+                  type="number"
+                  min="1"
+                  max="12"
+                  value="4"
+              /></label>
+              <label class="cycle" hidden
+                >Short break (min)<input
+                  id="short"
+                  type="number"
+                  min="1"
+                  max="60"
+                  value="5"
+              /></label>
+              <label class="cycle" hidden
+                >Long break (min)<input
+                  id="long"
+                  type="number"
+                  min="1"
+                  max="120"
+                  value="15"
+              /></label>
+            </div>
+            <label
+              >Study room<select id="timer-room">
+                <option value="">Solo</option>
+              </select></label
+            >
+            <label class="check"
+              ><input type="checkbox" id="strict" />Strict session</label
+            >
+            <p class="hint">
+              Locks pause, finish and limit changes until the commitment ends.
+              In stopwatch mode the commitment uses your focus minutes.
+            </p>
+          </form>
+        </div>
+        <div class="panel">
+          <h2>Sound and appearance</h2>
+          <div class="fields">
+            <label
+              >Ambient sound<select id="sound">
+                <option value="off">Off</option>
+                <option value="rain">Rain</option>
+                <option value="waves">Waves</option>
+                <option value="chords">Soft chords</option>
+              </select></label
+            >
+            <label
+              >Theme<select id="theme">
+                <option value="grove">Grove</option>
+                <option value="dusk">Dusk</option>
+                <option value="ocean">Ocean</option>
+                <option value="paper">Paper</option>
+              </select></label
+            >
+          </div>
+          <div class="buttons">
+            <button id="immersive">Distraction-free view</button
+            ><button id="notify">Enable session alerts</button>
+          </div>
+        </div>
+      </section>
+      <section id="plan" hidden>
+        <div class="columns">
+          <form id="task-form" class="panel">
+            <h2>Plan this assignment</h2>
+            <label>Assignment<select id="task"></select></label>
+            <div class="fields">
+              <label
+                >Work left (min)<input
+                  id="estimate"
+                  type="number"
+                  min="1"
+                  max="7200"
+                  value="90"
+                  required
+              /></label>
+              <label
+                >Session length (min)<input
+                  id="chunk"
+                  type="number"
+                  min="5"
+                  max="180"
+                  value="30"
+                  required
+              /></label>
+            </div>
+            <button class="primary">Preview study times</button>
+            <div id="slots" aria-live="polite"></div>
+            <button type="button" id="save-plan" hidden>
+              Save these sessions
+            </button>
+          </form>
+          <form id="calendar-form" class="panel">
+            <h2>Import a timetable</h2>
+            <label
+              >Calendar name<input
+                id="calendar-name"
+                value="School"
+                maxlength="64"
+                required /></label
+            ><label
+              >iCalendar file<input
+                id="file"
+                type="file"
+                accept=".ics,text/calendar"
+            /></label>
+            <p class="hint">
+              Preview the next 90 days. Use the same calendar name when
+              importing updates. Manually planned study sessions are preserved.
+            </p>
+            <button class="primary">Preview timetable</button>
+            <div id="import-preview"></div>
+            <button type="button" id="save-import" hidden>
+              Apply timetable
+            </button>
+          </form>
+        </div>
+        <div class="columns">
+          <form id="manual-form" class="panel">
+            <h2>Schedule a focus session</h2>
+            <label
+              >Subject<input id="manual-title" maxlength="80" required /></label
+            ><label>Date<input type="date" id="manual-date" required /></label>
+            <div class="fields">
+              <label
+                >Start<input
+                  type="time"
+                  id="manual-start"
+                  value="17:00"
+                  required /></label
+              ><label
+                >End<input type="time" id="manual-end" value="17:30" required
+              /></label>
+            </div>
+            <label class="check"
+              ><input type="checkbox" id="weekly" />Repeat weekly</label
+            ><button>Save session</button>
+          </form>
+          <div class="panel">
+            <h2>Weekly calendar</h2>
+            <label>Week containing<input type="date" id="week" /></label>
+            <div id="week-list" class="list scroll"></div>
+          </div>
+        </div>
+      </section>
+      <section id="rooms" hidden>
+        <div class="columns">
+          <form id="profile-form" class="panel">
+            <h2>Study profile</h2>
+            <label
+              >Public study nickname<input
+                id="nickname"
+                required
+                maxlength="32"
+            /></label>
+            <label class="check"
+              ><input type="checkbox" id="rank-opt" />Join the global weekly
+              leaderboard</label
+            ><button>Save profile</button>
+          </form>
+          <form id="room-form" class="panel">
+            <h2>Start a room</h2>
+            <label
+              >Room name<input id="room-name" required maxlength="60" /></label
+            ><label class="check"
+              ><input type="checkbox" id="public" />List publicly</label
+            ><button>Create room</button>
+          </form>
+        </div>
+        <div class="columns">
+          <div class="panel">
+            <h2>Study rooms</h2>
+            <form id="join-form">
+              <label
+                >Private invite code<input
+                  id="invite"
+                  required
+                  maxlength="48" /></label
+              ><button>Join by code</button>
+            </form>
+            <h3>Your rooms</h3>
+            <div id="memberships" class="list"></div>
+            <h3>Public rooms</h3>
+            <div id="public-rooms" class="list"></div>
+          </div>
+          <div class="panel">
+            <h2 id="room-label">Room activity</h2>
+            <div id="room-detail" class="list">
+              Select a room to see who is studying.
+            </div>
+            <h3>Global leaderboard · last 7 days</h3>
+            <div id="global" class="list"></div>
+          </div>
+        </div>
+      </section>
+      <section id="guard" hidden>
+        <form id="guard-form" class="panel">
+          <h2>Distraction limits</h2>
+          <p id="lock-status" class="hint"></p>
+          <fieldset id="guard-fields">
+            <h3>App limits on this account</h3>
+            <p class="hint">
+              Select a suggested app or enter a Windows process name or Android
+              package. A daily allowance of zero blocks the app immediately.
+              Limits use each device’s local usage.
+            </p>
+            <datalist id="app-suggestions"></datalist>
+            <div id="app-rules"></div>
+            <button type="button" id="add-rule">Add app</button>
+            <div class="fields">
+              <label
+                >Blocked websites <small>One domain per line</small
+                ><textarea id="blocked" rows="3"></textarea></label
+              ><label
+                >Study websites <small>One domain per line</small
+                ><textarea id="allowed" rows="3"></textarea>
+              </label>
+            </div>
+            <label class="check"
+              ><input id="browser-study" type="checkbox" />Only allow study
+              websites during focus</label
+            >
+            <label
+              >Study channels
+              <small>YouTube @handles or channel IDs, one per line</small
+              ><textarea id="channels" rows="2"></textarea>
+            </label>
+            <label class="check"
+              ><input id="youtube-study" type="checkbox" />Only allow selected
+              YouTube channels during focus</label
+            >
+            <label class="check"
+              ><input id="feeds" type="checkbox" />Block Reels, Shorts and
+              Spotlight</label
+            >
+            <label class="check"
+              ><input id="adult" type="checkbox" />Block adult websites using
+              Cloudflare for Families</label
+            >
+            <p class="hint">
+              When enabled, supported browsers check public domain names with
+              Cloudflare. Page paths and titles are kept on the device.
+            </p>
+            <label class="check"
+              ><input id="windows" type="checkbox" />Apply limits to supported
+              floating and split-screen Android apps</label
+            >
+            <label
+              >Lock these limits for (minutes)<input
+                id="lock"
+                type="number"
+                min="0"
+                max="1440"
+                value="0"
+            /></label>
+            <p class="hint">
+              Zero leaves limits editable. Locked limits can be edited after the
+              commitment ends.
+            </p>
+            <button class="primary">Save limits</button>
+          </fieldset>
+        </form>
+        <div class="panel">
+          <h2>Connect a browser</h2>
+          <p>
+            On Windows, open the Mimo Focus extension in Chrome or Edge. Enter
+            this server address and a read-only pairing key. Generating a new
+            key disconnects the previous key.
+          </p>
+          <output id="server-address"></output>
+          <div class="buttons">
+            <button id="pair">Generate pairing key</button
+            ><button id="unpair">Disconnect browser key</button>
+          </div>
+          <output id="pair-output" class="code"></output>
+        </div>
+      </section>
+      <section id="progress" hidden>
+        <div class="columns">
+          <div class="panel">
+            <h2>This week</h2>
+            <p class="big" id="week-time">0 min</p>
+            <p id="streak"></p>
+            <h3>Time by study tag</h3>
+            <div id="tags" class="list"></div>
+          </div>
+          <div class="panel">
+            <h2>Recent focus sessions</h2>
+            <div id="history" class="list"></div>
+          </div>
+        </div>
+      </section>
+      <section id="sharing" hidden>
+        <div class="columns">
+          <div class="panel">
+            <h2>Parent access</h2>
+            <div id="parents" class="list"></div>
+          </div>
+          <div class="panel">
+            <h2>Preview your shared summary</h2>
+            <div id="summary" class="list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

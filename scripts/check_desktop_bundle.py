@@ -39,13 +39,18 @@ def check_bundle(executable: Path) -> None:
                     time.sleep(1)
                 else:
                     raise RuntimeError("Packaged backend failed to become healthy")
-                for path in ("/", "/schedule", "/settings", "/parents", "/static/vendor/chart-4.5.1.min.js"):
+                for path in ("/", "/schedule", "/settings", "/focus", "/static/focus/focus.js", "/parents", "/static/vendor/chart-4.5.1.min.js"):
                     client.get(path).raise_for_status()
                 signup = client.post("/auth/register", json={
                     "email": "desktop-smoke@example.org", "password": secrets.token_urlsafe(20)})
                 signup.raise_for_status()
                 session = {"Authorization": "Bearer " + signup.json()["access_token"]}
                 client.get("/reports/stats", headers=session).raise_for_status()
+                initial = client.get("/focus/timer", headers=session)
+                initial.raise_for_status()
+                started = client.post("/focus/timer", headers=session, json={"action":"start","revision":initial.json()["revision"]})
+                started.raise_for_status()
+                assert started.json()["timer"]["phase"] == "focus"
                 assert client.get("/auth/me", headers=session).json()["email"] == "desktop-smoke@example.org"
         finally:
             if process.poll() is None:

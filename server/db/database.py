@@ -47,7 +47,12 @@ def init_db():
                     return False
                 if kind == "column" and obj.table.name == "screen_sessions" and name == "device":
                     return False
-                if kind == "table" and name == "chat_messages" and not reflected and compare_to is None:
+                if not reflected and compare_to is None and kind in {"column", "index", "foreign_key_constraint"} and obj.table.name == "schedule_blocks":
+                    if name in {"assignment_id", "starts_on", "focus_zone", "external_key", "uq_schedule_block_external"} or (
+                        kind == "foreign_key_constraint" and "assignment_id" in obj.column_keys
+                    ):
+                        return False
+                if kind == "table" and name in {"chat_messages", "focus_states", "focus_rooms", "focus_members", "focus_results"} and not reflected and compare_to is None:
                     return False
                 return True
 

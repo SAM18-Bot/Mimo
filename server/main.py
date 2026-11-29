@@ -122,6 +122,9 @@ from server.api.routes_todo import router as todo_router
 from server.api.routes_voice import router as voice_router  # NEW
 from server.modules.ai_layer.study_advisor import router as study_router  # NEW
 
+from server.api.routes_focus import router as focus_router
+
+app.include_router(focus_router)
 app.include_router(assignments_router)
 app.include_router(screen_router)
 app.include_router(reports_router)
@@ -203,6 +206,11 @@ async def websocket_endpoint(ws: WebSocket):
 @app.get("/", response_class=HTMLResponse)
 async def dashboard():
     return FileResponse(WEB_DIR / "dashboard.html")
+
+
+@app.get("/focus", response_class=HTMLResponse)
+def focus_page():
+    return FileResponse(WEB_DIR / "focus" / "index.html")
 
 
 @app.get("/schedule", response_class=HTMLResponse)

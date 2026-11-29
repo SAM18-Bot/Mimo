@@ -12,8 +12,8 @@ android {
         applicationId = "com.mimo.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -33,6 +33,8 @@ android {
         }
         defaultConfig.testInstrumentationRunnerArguments["mimoTestOrigin"] = "https://localhost:18443/"
     }
+
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/mimoFocusAssets"))
 
     signingConfigs {
         create("release") {
@@ -84,6 +86,12 @@ android {
         }
     }
 }
+
+val syncFocusAssets by tasks.registering(Sync::class) {
+    from(rootProject.file("../web/focus"))
+    into(layout.buildDirectory.dir("generated/mimoFocusAssets/focus"))
+}
+tasks.named("preBuild").configure { dependsOn(syncFocusAssets) }
 
 dependencies {
     // AndroidX Core & Lifecycle

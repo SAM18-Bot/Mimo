@@ -48,3 +48,10 @@ On Windows, use `gradlew.bat`. The debug APK is at `android/app/build/outputs/ap
 ### Signed Android release
 
 The [Android workflow](../.github/workflows/android.yml) can build a signed APK when the repository has the existing release keystore and credentials configured in Actions secrets. It reads `ANDROID_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`. Run the workflow manually on `main` with **Build a signed release APK** selected. The workflow verifies the signature and uploads `Mimo-Android-release`. Updates to an installed release must use its original signing identity.
+
+
+## Focus on Windows and Android
+
+The desktop installer includes shortcuts for Mimo, a separate local account, and the optional browser extension. Android includes the Focus interface in the APK and connects it to the selected HTTPS server. Both clients require the updated backend for shared sessions, rooms and planning. [Focus setup and supported controls](focus.md)
+
+The **Publish verified Mimo downloads** workflow accepts successful Windows, Android and backend run IDs for the same commit on `main`. It publishes the installer, browser extension and checksums. Select the signed Android option only with a successful signed Android run. The normal development APK is available in Actions as `Mimo-Android-debug`.

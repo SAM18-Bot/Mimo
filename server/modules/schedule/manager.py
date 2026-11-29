@@ -98,6 +98,9 @@ def build_onboarding_schedule(
     subject_list = _normalize_subjects(subjects)
     fixed_list = _normalize_fixed_blocks(fixed_blocks)
 
+    from server.modules.focus.sessions import lock_account
+    lock_account(db, user_id)
+    previous = get_active_profile(db, user_id)
     db.query(ScheduleProfile).filter(ScheduleProfile.user_id == user_id).update({ScheduleProfile.active: False})
     profile = ScheduleProfile(
         user_id=user_id,
@@ -115,6 +118,9 @@ def build_onboarding_schedule(
     db.add(profile)
     db.flush()
 
+    if previous:
+        db.query(ScheduleBlock).filter(ScheduleBlock.profile_id == previous.id,
+            ScheduleBlock.source.in_(["assignment", "calendar", "manual"])).update({ScheduleBlock.profile_id: profile.id})
     raw_blocks = _generate_blocks(
         profile=profile,
         subjects=subject_list,
@@ -174,13 +180,17 @@ def get_active_profile(db: Session, user_id: int) -> ScheduleProfile | None:
     )
 
 
-def get_weekly_schedule(db: Session, user_id: int) -> list[ScheduleBlock]:
+def get_weekly_schedule(db: Session, user_id: int, week: date | None = None) -> list[ScheduleBlock]:
     profile = get_active_profile(db, user_id)
     if not profile:
         return []
+    anchor = week or datetime.now(schedule_zone(profile)).date()
+    start = anchor - timedelta(days=anchor.weekday())
     return (
         db.query(ScheduleBlock)
         .filter(ScheduleBlock.profile_id == profile.id)
+        .filter(ScheduleBlock.block_date.is_(None) | ScheduleBlock.block_date.between(start, start + timedelta(days=6)))
+        .filter(ScheduleBlock.starts_on.is_(None) | (ScheduleBlock.starts_on <= start + timedelta(days=6)))
         .order_by(ScheduleBlock.day_of_week, ScheduleBlock.start_time)
         .all()
     )
@@ -195,6 +205,8 @@ def get_day_schedule(db: Session, user_id: int, target_date: date | None = None)
         db.query(ScheduleBlock)
         .filter(ScheduleBlock.profile_id == profile.id)
         .filter(ScheduleBlock.day_of_week == target.weekday())
+        .filter(ScheduleBlock.block_date.is_(None) | (ScheduleBlock.block_date == target))
+        .filter(ScheduleBlock.starts_on.is_(None) | (ScheduleBlock.starts_on <= target))
         .order_by(ScheduleBlock.start_time)
         .all()
     )
@@ -243,6 +255,8 @@ def reschedule_missed_blocks(
         db.query(ScheduleBlock)
         .filter(ScheduleBlock.profile_id == profile.id)
         .filter(ScheduleBlock.day_of_week == day_of_week)
+        .filter(ScheduleBlock.block_date.is_(None) | (ScheduleBlock.block_date == target))
+        .filter(ScheduleBlock.starts_on.is_(None) | (ScheduleBlock.starts_on <= target))
         .order_by(ScheduleBlock.start_time)
         .all()
     )
@@ -356,6 +370,8 @@ def boost_subject_priority(
         db.query(ScheduleBlock)
         .filter(ScheduleBlock.profile_id == profile.id)
         .filter(ScheduleBlock.day_of_week == day_of_week)
+        .filter(ScheduleBlock.block_date.is_(None) | (ScheduleBlock.block_date == target))
+        .filter(ScheduleBlock.starts_on.is_(None) | (ScheduleBlock.starts_on <= target))
         .order_by(ScheduleBlock.start_time)
         .all()
     )
@@ -445,6 +461,8 @@ def smart_suggestions(
         db.query(ScheduleBlock)
         .filter(ScheduleBlock.profile_id == profile.id)
         .filter(ScheduleBlock.day_of_week == day_of_week)
+        .filter(ScheduleBlock.block_date.is_(None) | (ScheduleBlock.block_date == target))
+        .filter(ScheduleBlock.starts_on.is_(None) | (ScheduleBlock.starts_on <= target))
         .order_by(ScheduleBlock.start_time)
         .all()
     )
@@ -679,6 +697,10 @@ def _free_windows(day_start: int, day_end: int, busy: list[tuple[int, int]]) -> 
     windows = []
     cursor = day_start
     for start, end in sorted(_merge_intervals(busy)):
+        if end <= day_start:
+            continue
+        if start >= day_end:
+            break
         if start > cursor:
             windows.append((cursor, start))
         cursor = max(cursor, end)
@@ -703,6 +725,8 @@ def _validate_days(days: list[int]) -> None:
 
 
 def _parse_time(value: str) -> int:
+    if value == "24:00":
+        return 1440
     try:
         hour_text, minute_text = value.split(":", 1)
         hour = int(hour_text)
@@ -739,6 +763,8 @@ def active_study_block(db: Session, user_id: int) -> bool:
     block = db.query(ScheduleBlock.id).filter(
         ScheduleBlock.profile_id == profile.id,
         ScheduleBlock.day_of_week == now.weekday(),
+        ScheduleBlock.block_date.is_(None) | (ScheduleBlock.block_date == now.date()),
+        ScheduleBlock.starts_on.is_(None) | (ScheduleBlock.starts_on <= now.date()),
         ScheduleBlock.start_time <= now_time,
         ScheduleBlock.end_time > now_time,
         ScheduleBlock.kind == "study",

@@ -3,6 +3,7 @@ import threading
 from datetime import datetime
 from server import config
 from desktop.session import get_token
+from desktop.focus_guard import ForegroundLimits
 
 from server.modules.screen_tracker.tracker import get_active_window
 from server.modules.screen_tracker.categorizer import categorize_app
@@ -21,6 +22,7 @@ class DesktopTracker:
         self._stitcher = SessionStitcher()
         self._paused = threading.Event()
         self._session_token = None
+        self._limits = ForegroundLimits()
         self._distracting_buffer_s = 0
 
     def start(self):
@@ -54,16 +56,23 @@ class DesktopTracker:
             try:
                 token = get_token()
                 if token != self._session_token:
+                    self._limits.pause()
                     self._stitcher.reset()
                     self._distracting_buffer_s = 0
                     self._session_token = token
 
                 if token and self._paused.is_set():
+                    self._limits.pause()
                     for session in self._stitcher.flush():
                         self._save_session(session, token)
                     self._distracting_buffer_s = 0
                 elif token:
                     app, title = get_active_window()
+                    if _SYSTEM == "Windows":
+                        try:
+                            self._limits.sample(SERVER_URL, token, app, lambda: get_token() == token and not self._paused.is_set())
+                        except (OSError, ProcessLookupError):
+                            log.debug("Could not apply the current foreground limit.")
                     category = categorize_app(app, title)
                     closed = self._stitcher.on_window_change(app, title, category, datetime.now())
                     for session in closed:

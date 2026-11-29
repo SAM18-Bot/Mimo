@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Mimo</string>
+    <string name="focus_guard_label">Mimo focus guard</string>
+    <string name="focus_guard_description">Applies your chosen app, website and short-video limits. Mimo checks the foreground app and supported on-screen controls. Enable or disable this service here at any time.</string>
 </resources>

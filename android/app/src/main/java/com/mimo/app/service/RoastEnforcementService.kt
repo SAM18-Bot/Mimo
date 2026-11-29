@@ -61,6 +61,13 @@ class RoastEnforcementService : Service() {
         eventJob = serviceScope.launch {
             webSocketManager.events.collectLatest { event ->
                 if (TokenManager.getToken(this@RoastEnforcementService) != token) return@collectLatest
+                if (event.type == "focus_phase" && event.message != null) {
+                    val manager = getSystemService(NotificationManager::class.java)
+                    manager.createNotificationChannel(NotificationChannel("mimo_focus","Study timer",NotificationManager.IMPORTANCE_DEFAULT))
+                    manager.notify(4302, NotificationCompat.Builder(this@RoastEnforcementService,"mimo_focus")
+                        .setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("Mimo Focus")
+                        .setContentText(event.message).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setAutoCancel(true).build())
+                }
                 if (event.type == "eod_report") showCoachNotification("Your daily report is ready in Insights.")
                 if (event.type == "morning_qa") showReminderNotification("Your daily check-in is ready in Insights.")
                 if (event.type == "roast" && event.message != null) {

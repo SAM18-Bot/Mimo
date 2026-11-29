@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Mimo Focus",
+  "description": "Apply your Mimo study sites, YouTube channels and short-feed limits in this browser.",
+  "version": "1.1.0",
+  "permissions": ["storage", "webNavigation", "tabs", "alarms"],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": { "service_worker": "worker.js" },
+  "options_page": "options.html",
+  "action": { "default_title": "Mimo Focus settings" }
+}

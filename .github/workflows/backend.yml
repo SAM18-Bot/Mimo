@@ -31,6 +31,7 @@ jobs:
     - name: Run tests
       run: |
         pytest tests/ desktop/tests/
+        node --test tests/browser_focus_rules.cjs
 
     - name: Verify dashboard at phone, tablet and desktop widths
       env:
@@ -45,6 +46,7 @@ jobs:
         trap 'kill "$server_pid" 2>/dev/null || true' EXIT
         curl --fail --silent --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/health
         python scripts/check_dashboard.py http://127.0.0.1:8080
+        python scripts/check_focus.py http://127.0.0.1:8080
 
   container:
     runs-on: ubuntu-latest

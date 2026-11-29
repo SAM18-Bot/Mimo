@@ -1,0 +1,78 @@
+name: Publish verified Mimo downloads
+on:
+  workflow_dispatch:
+    inputs:
+      windows_run:
+        description: Successful Desktop App Build run ID at this commit
+        required: true
+      android_run:
+        description: Successful Android App Build run ID at this commit
+        required: true
+      backend_run:
+        description: Successful Backend CI run ID at this commit
+        required: true
+      include_signed_android:
+        description: Include the signed production APK from the specified Android run
+        type: boolean
+        default: true
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      WINDOWS_RUN: ${{ inputs.windows_run }}
+      ANDROID_RUN: ${{ inputs.android_run }}
+      BACKEND_RUN: ${{ inputs.backend_run }}
+      SIGNED: ${{ inputs.include_signed_android }}
+    steps:
+    - name: Verify the successful source runs and download packages
+      shell: bash
+      run: |
+        set -euo pipefail
+        verify() {
+          [[ "$1" =~ ^[0-9]+$ ]]
+          gh api "repos/$GH_REPO/actions/runs/$1" | jq -e --arg sha "$GITHUB_SHA" --arg path ".github/workflows/$2.yml" --arg repo "$GH_REPO" '
+            .head_sha==$sha and .path==$path and .conclusion=="success" and .head_branch=="main" and
+            .head_repository.full_name==$repo and (.event=="push" or .event=="workflow_dispatch")' >/dev/null
+        }
+        verify "$WINDOWS_RUN" desktop
+        verify "$ANDROID_RUN" android
+        verify "$BACKEND_RUN" backend
+        mkdir -p assets
+        gh run download "$WINDOWS_RUN" -n Mimo-Windows-installer -D assets
+        test -s assets/Mimo-1.1.0-Windows-x64.exe
+        test -s assets/Mimo-Focus-browser.zip
+        if [[ "$SIGNED" == true ]]; then
+          gh run download "$ANDROID_RUN" -n Mimo-Android-release -D android
+          mv android/app-release.apk assets/Mimo-1.1.0-Android.apk
+        fi
+        (cd assets && sha256sum Mimo-* > SHA256SUMS.txt)
+    - name: Publish the release
+      shell: bash
+      run: |
+        set -euo pipefail
+        notes="$RUNNER_TEMP/release-notes.md"
+        cat > "$notes" <<'NOTES'
+        Download the Windows installer below. For a local account use **Mimo (local account)** in the Start menu. For a shared account connect both clients to the same Mimo server with the Focus update. The optional Chrome and Edge extension is bundled with the installer and available separately below.
+
+        [Focus and client setup](https://github.com/SAM18-Bot/Mimo/blob/v1.1.0/docs/focus.md)
+        NOTES
+        if [[ "$SIGNED" != true ]]; then
+          echo 'The production Android APK is pending signing. A development APK is available under the verified Android build.' >> "$notes"
+          echo "https://github.com/$GH_REPO/actions/runs/$ANDROID_RUN" >> "$notes"
+        fi
+        if gh release view v1.1.0 >/dev/null 2>&1; then
+          tag_sha=$(gh api "repos/$GH_REPO/commits/v1.1.0" --jq .sha)
+          [[ "$tag_sha" == "$GITHUB_SHA" ]]
+          if [[ "$SIGNED" == true ]]; then
+            gh release upload v1.1.0 assets/Mimo-1.1.0-Android.apk assets/SHA256SUMS.txt --clobber
+            gh release edit v1.1.0 --notes-file "$notes"
+          fi
+        else
+          gh release create v1.1.0 assets/* --target "$GITHUB_SHA" --title 'Mimo 1.1.0' --notes-file "$notes"
+        fi

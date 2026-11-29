@@ -112,7 +112,7 @@ def test_migrate_legacy_keys_and_deadlines(tmp_path, monkeypatch):
         assert conn.execute(text("SELECT ai_engine,api_key FROM users ORDER BY id")).all() == [
             ("legacy", "old-ciphertext"), ("gemini", "gemini-ciphertext")]
         assert conn.scalar(text("SELECT due_time FROM assignments")) == "17:00"
-        assert conn.scalar(text("SELECT version_num FROM alembic_version")) == "007"
+        assert conn.scalar(text("SELECT version_num FROM alembic_version")) == "008"
     engine.dispose()
     user = User(ai_engine="legacy", _api_key_encrypted="old-ciphertext")
     assert user.api_key is None

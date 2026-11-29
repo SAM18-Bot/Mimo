@@ -62,11 +62,41 @@ class StudentParentFlowTest {
 
     private fun startAndResetTimer() {
         ui.onNode(hasText("50m")).performScrollTo().performClick()
+        waitFor(hasText("Start") and isEnabled())
         ui.onNode(hasText("Start")).performScrollTo().performClick()
         waitFor(hasText("Pause"))
         click("Pause")
+        waitFor(hasText("Resume") and isEnabled())
         click("Reset")
+        waitFor(hasText("Start") and isEnabled())
         waitFor(hasText("50:00"))
+    }
+
+    private fun focusTools(scenario: ActivityScenario<MainActivity>) {
+        fun findWeb(view: android.view.View): android.webkit.WebView? {
+            if (view is android.webkit.WebView) return view
+            if (view is android.view.ViewGroup) {
+                for (index in 0 until view.childCount) findWeb(view.getChildAt(index))?.let { return it }
+            }
+            return null
+        }
+        fun evaluate(script: String): String? {
+            val result = java.util.concurrent.CompletableFuture<String?>()
+            scenario.onActivity {
+                val web = findWeb(it.window.decorView)
+                if (web == null) result.complete(null) else web.evaluateJavascript(script) { value -> result.complete(value) }
+            }
+            return result.get(5,java.util.concurrent.TimeUnit.SECONDS)
+        }
+        click("Focus")
+        ui.waitUntil(30000) { evaluate("typeof window.mimoMobileStart === 'function' && document.getElementById('home').hidden && !!document.getElementById('run').onclick") == "true" }
+        evaluate("document.getElementById('run').click()")
+        ui.waitUntil(20000) { evaluate("document.getElementById('run').textContent === 'Pause'") == "true" }
+        assertEquals("focus", runBlocking { ApiClient.createService(com.mimo.app.network.FocusApi::class.java).focusTimer().timer?.phase })
+        evaluate("document.getElementById('finish').click()")
+        ui.waitUntil(20000) { evaluate("document.getElementById('finish').hidden") == "true" }
+        evaluate("document.querySelector('[data-tab=guard]').click()")
+        ui.waitUntil(20000) { evaluate("document.getElementById('lock-status').textContent === 'Limits are editable.'") == "true" }
     }
 
     private fun saveWeeklyPlan() {
@@ -114,11 +144,12 @@ class StudentParentFlowTest {
             ApiClient.api.register(RegisterRequest(parentEmail, password, role = "parent"))
             TokenManager.clearToken(context)
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             login(email, password)
             click("Continue")
             waitFor(hasText("Focus timer"))
             startAndResetTimer()
+            focusTools(scenario)
             click("Schedule")
             waitFor(hasText("Weekly schedule"))
             saveWeeklyPlan()

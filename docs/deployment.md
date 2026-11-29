@@ -43,7 +43,7 @@ Mimo applies [Alembic migrations](../server/db/migrations/) before accepting tra
 
 After deployment, visit `/health` and sign in to the student dashboard at `/`. An authenticated request to `/reports/stats` exercises account access and the database. The interactive API reference is at `/docs`. Use the [client guide](clients.md) to point a client at the new origin.
 
-If a deploy stops with `Set a strong JWT_SECRET_KEY for production`, open the service's **Environment** tab. Set a persistent signing key using the first command above and keep the existing Fernet key. For a new installation, generate the Fernet key with the second command. Select **Save, rebuild, and deploy**. In **Events**, check that the live deploy lists the intended Git commit. Its `/openapi.json` should include `GET /reports/accountability/questions` and `PUT /auth/me/gemini-key`.
+If a deploy stops with `Set a strong JWT_SECRET_KEY for production`, open the service's **Environment** tab. Set a persistent signing key using the first command above and keep the existing Fernet key. For a new installation, generate the Fernet key with the second command. Select **Save, rebuild, and deploy**. In **Events**, check that the live deploy lists the intended Git commit. Its `/openapi.json` should include `GET /reports/accountability/questions` and `PUT /auth/me/gemini-key`. For the Focus release, also verify `GET /focus/timer` in the published schema.
 
 ## Optional desk camera
 

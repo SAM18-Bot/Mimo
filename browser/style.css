@@ -1,0 +1,41 @@
+:root {
+  color-scheme: dark;
+  font:
+    17px/1.55 system-ui,
+    sans-serif;
+  background: #15251e;
+  color: #eff7ef;
+}
+main {
+  max-width: 34rem;
+  margin: 8vh auto;
+  padding: 1.6rem;
+}
+h1 {
+  line-height: 1.15;
+}
+label {
+  display: block;
+  margin-block: 1rem;
+}
+input,
+button {
+  font: inherit;
+  border-radius: 0.45rem;
+  padding: 0.5rem 0.8rem;
+}
+input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  border: 1px solid #8eaa9a;
+  background: #172e24;
+  color: inherit;
+}
+button {
+  border: 0;
+  background: #b7e5bd;
+  color: #193121;
+  cursor: pointer;
+  margin: 0.3rem 0;
+}

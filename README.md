@@ -10,11 +10,11 @@ Mimo helps students fit study sessions around classes, keep track of deadlines a
 
 ## Downloads
 
-Sign in to GitHub to download an Actions artifact. For either app, open a successful build on `main` and select the named file under **Artifacts**.
+Use [GitHub Releases](https://github.com/SAM18-Bot/Mimo/releases) for published packages. To download a development build, sign in to GitHub, open a successful build on `main` and select the file under **Artifacts**.
 
 | Get | GitHub download | What to open |
 | --- | --- | --- |
-| Windows 64-bit | [Windows builds](https://github.com/SAM18-Bot/Mimo/actions/workflows/desktop.yml?query=branch%3Amain) · `Mimo-Windows` | Extract the entire ZIP and run `Mimo.exe` alongside its bundled libraries. |
+| Windows 64-bit | [Windows builds](https://github.com/SAM18-Bot/Mimo/actions/workflows/desktop.yml?query=branch%3Amain) · `Mimo-Windows-installer` | Extract the ZIP and run the Windows x64 installer. The portable bundle is available as `Mimo-Windows`. |
 | Android 8.0+ | [Android builds](https://github.com/SAM18-Bot/Mimo/actions/workflows/android.yml?query=branch%3Amain) · `Mimo-Android-debug` | Extract the ZIP and open `app-debug.apk` on the phone. This is the debug build. |
 | Promotional videos | [Download the promo kit](https://github.com/SAM18-Bot/Mimo/actions/runs/45913240450/artifacts/15160998421) | Extract the vertical and widescreen MP4s and the English captions. GitHub applies its artifact retention period. |
 
@@ -22,10 +22,12 @@ Sign in to GitHub to download an Actions artifact. For either app, open a succes
 
 | During the study week | In Mimo |
 | --- | --- |
-| Plan around existing commitments | Enter school hours, fixed activities and a study goal to generate a weekly schedule. Add assignments with due times and to-dos with reminders. |
-| Start a focused session | Choose a 25-minute Pomodoro or a 50-minute deep-work timer. During scheduled study, Windows can close distracting apps after their limit. Android can send a reminder. |
+| Plan around existing commitments | Enter school hours, fixed activities and a study goal to generate a weekly schedule. Import a recurring timetable, preview study slots before assignment deadlines and keep to-dos with reminders. |
+| Start a focused session | Start a shared countdown, stopwatch or Pomodoro, choose ambient sound and study in a room with friends. Set app, website and short-video limits. |
 | Review a day | Compare productive and distracting app use, focus scores and weekly patterns. An optional ESP32-CAM can add desk-presence events. |
 | Get help and share progress | Ask the coach what is due, complete a check-in or review the daily report. Connect Gemini for model-generated advice. A linked parent can see study time and focus trends in their own portal. |
+
+Open **Focus** on either client for setup, study rooms, planning and sharing controls. [Focus guide and platform support](docs/focus.md)
 
 ![Mimo student dashboard showing a focus score, weekly activity, assignments and a focus timer with fictional student data](docs/images/student-dashboard.webp)
 
@@ -49,6 +51,7 @@ Open the [student dashboard](http://127.0.0.1:8000/), [parent portal](http://127
 | [server/](server/) | FastAPI application, configuration, [API and WebSocket routes](server/api/), [database models and migrations](server/db/), [study and tracking logic](server/modules/) and [scheduled jobs](server/schedulers/). |
 | [web/](web/) | Student dashboard, planner, settings and parent portal. The server serves these pages and their bundled assets. |
 | [desktop/](desktop/) | Windows launcher, tray and tracking code, app assets, PyInstaller packaging and desktop tests. |
+| [browser/](browser/) | Optional Chrome and Edge extension for website, short-feed and YouTube study controls. |
 | [android/](android/) | Kotlin and Jetpack Compose app, Gradle wrapper, unit tests and instrumented device tests. |
 | [firmware/](firmware/) | Optional ESP32-CAM [Arduino sketch](firmware/cam_stream/cam_stream.ino). |
 | [tests/](tests/) and [scripts/](scripts/) | Python integration tests, browser and device checks, packaging checks and web asset tooling. |

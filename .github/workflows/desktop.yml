@@ -36,6 +36,29 @@ jobs:
     - name: Launch and verify the packaged Windows app
       run: python scripts/check_desktop_bundle.py dist/Mimo/Mimo.exe
 
+    - name: Build and smoke-test the per-user Windows installer
+      shell: pwsh
+      run: |
+        $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+        & $iscc desktop/installer.iss
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        $setup = (Get-Item dist/installer/*.exe).FullName
+        $destination = Join-Path $env:RUNNER_TEMP 'MimoInstall'
+        $installed = Start-Process $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$destination`"" -Wait -PassThru
+        if ($installed.ExitCode) { exit $installed.ExitCode }
+        if (-not (Test-Path "$destination/browser/manifest.json")) { throw "Missing browser extension" }
+        python scripts/check_desktop_bundle.py "$destination/Mimo.exe"
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        $removed = Start-Process "$destination/unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -Wait -PassThru
+        if ($removed.ExitCode) { exit $removed.ExitCode }
+        Compress-Archive -Path browser/* -DestinationPath dist/installer/Mimo-Focus-browser.zip
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: Mimo-Windows-installer
+        path: dist/installer/
+        if-no-files-found: error
+
     - uses: actions/upload-artifact@v4
       with:
         name: Mimo-Windows

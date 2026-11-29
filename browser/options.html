@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Mimo Focus settings</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="options.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>Connect Mimo Focus</h1>
+      <p>
+        In Mimo, open Focus → Limits and generate a browser pairing key. This
+        browser can then read the limits you set.
+      </p>
+      <form>
+        <label
+          >Mimo server<input
+            id="origin"
+            type="url"
+            required
+            placeholder="https://your-mimo-server.example" /></label
+        ><label
+          >Pairing key<input
+            id="key"
+            type="password"
+            required
+            autocomplete="off"
+            spellcheck="false" /></label
+        ><button>Connect</button>
+      </form>
+      <button id="disconnect">Disconnect</button>
+      <p id="status" role="status"></p>
+      <p>
+        YouTube study mode checks video IDs with YouTube. Adult filtering checks
+        public domains with Cloudflare for Families. These checks run when you
+        enable the corresponding option in Mimo.
+      </p>
+    </main>
+  </body>
+</html>

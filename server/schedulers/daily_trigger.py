@@ -42,6 +42,9 @@ def start_scheduler(speak_fn=None, broadcast_fn=None):
 
     _scheduler = BackgroundScheduler(timezone=tz_str)
 
+    from server.modules.focus.sessions import settle_due
+    _scheduler.add_job(settle_due, IntervalTrigger(seconds=10), id="finish_focus_sessions", replace_existing=True)
+
     # ── EOD report @ configured hour ──────────────────────────────────────
     _scheduler.add_job(
         func             = _run_eod,

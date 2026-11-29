@@ -139,8 +139,8 @@ def profile(user: User = Depends(current_user), db: Session = Depends(get_db)):
 
 
 @router.get("/weekly", response_model=list[ScheduleBlockOut])
-def weekly(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return get_weekly_schedule(db, user_id=user.id)
+def weekly(user: User = Depends(current_user), db: Session = Depends(get_db), week: date | None = None):
+    return get_weekly_schedule(db, user_id=user.id, week=week)
 
 
 @router.get("/today", response_model=list[ScheduleBlockOut])

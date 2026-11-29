@@ -1,5 +1,7 @@
 from sqlalchemy import (
     Boolean,
+    BigInteger,
+    JSON,
     Column,
     Date,
     DateTime,
@@ -143,12 +145,19 @@ class ScheduleProfile(Base):
 
 class ScheduleBlock(Base):
     __tablename__ = "schedule_blocks"
-    __table_args__ = (Index("ix_schedule_blocks_profile_day", "profile_id", "day_of_week"),)
+    __table_args__ = (
+        Index("ix_schedule_blocks_profile_day", "profile_id", "day_of_week"),
+        Index("uq_schedule_block_external", "profile_id", "external_key", unique=True),
+    )
 
     id          = Column(Integer, primary_key=True)
     profile_id  = Column(Integer, ForeignKey("schedule_profiles.id"), nullable=False)
     day_of_week = Column(Integer, nullable=False)  # Monday=0 ... Sunday=6
     block_date  = Column(Date)
+    assignment_id = Column(Integer, ForeignKey("assignments.id", ondelete="SET NULL"))
+    starts_on = Column(Date)
+    focus_zone = Column(String(80))
+    external_key = Column(String(150))
     start_time  = Column(String(5), nullable=False)
     end_time    = Column(String(5), nullable=False)
     kind        = Column(String(30), nullable=False)  # school | study | fixed | break
@@ -336,3 +345,41 @@ class ChatMessage(Base):
     created_at = Column(DateTime, default=func.now())
 
     user = relationship("User", backref="chat_messages")
+
+class FocusState(Base):
+    __tablename__ = "focus_states"
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    revision = Column(Integer, nullable=False, default=0, server_default="0")
+    timer = Column(JSON, nullable=True)
+    policy_revision = Column(Integer, nullable=False, default=0, server_default="0")
+    policy = Column(JSON, nullable=True)
+    locked_until = Column(BigInteger, nullable=False, default=0, server_default="0")
+    due_at = Column(BigInteger, index=True)
+    guard_hash = Column(String(64), unique=True)
+    alias = Column(String(32))
+    share_rank = Column(Boolean, nullable=False, default=False, server_default="0")
+
+
+class FocusRoom(Base):
+    __tablename__ = "focus_rooms"
+    id = Column(String(36), primary_key=True)
+    name = Column(String(60), nullable=False)
+    invite = Column(String(32), nullable=False, unique=True)
+    public = Column(Boolean, nullable=False)
+    owner_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+
+
+class FocusMember(Base):
+    __tablename__ = "focus_members"
+    room_id = Column(String(36), ForeignKey("focus_rooms.id", ondelete="CASCADE"), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+
+
+class FocusResult(Base):
+    __tablename__ = "focus_results"
+    id = Column(String(36), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    room_id = Column(String(36), ForeignKey("focus_rooms.id", ondelete="SET NULL"), index=True)
+    tag = Column(String(80), nullable=False)
+    ended = Column(BigInteger, nullable=False)
+    seconds = Column(Integer, nullable=False)

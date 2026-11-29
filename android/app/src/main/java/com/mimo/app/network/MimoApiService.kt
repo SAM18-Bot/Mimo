@@ -8,6 +8,18 @@ import retrofit2.http.PATCH
 import retrofit2.http.Path
 import retrofit2.http.Query
 
+interface FocusApi {
+    @GET("/focus/timer")
+    suspend fun focusTimer(): TimerSnapshot
+
+    @POST("/focus/timer")
+    suspend fun changeFocusTimer(@Body command: TimerCommand): TimerSnapshot
+
+    @GET("/focus/policy")
+    suspend fun focusPolicy(): GuardSnapshot
+
+}
+
 interface MimoApiService {
     @POST("/auth/login")
     suspend fun login(@Body body: LoginRequest): AuthResponse
@@ -80,3 +92,14 @@ data class VoiceCommandRequest(
     val text: String,
     val speak_response: Boolean = false
 )
+
+
+data class TimerCommand(val action: String, val revision: Int, val minutes: Int)
+data class TimerSnapshot(val revision: Int, val server_now: Long, val timer: TimerReading?)
+data class TimerReading(val since: Long?, val remaining: Int, val elapsed: Int, val strict_until: Long,
+                        val mode: String, val phase: String, val minutes: Int, val tag: String)
+data class GuardSnapshot(val policy: GuardPolicy, val server_now: Long, val focus_until: Long)
+data class GuardPolicy(val apps: List<GuardApp>, val blocked_sites: List<String>, val study_sites: List<String>,
+    val study_channels: List<String>, val browser_study: Boolean, val youtube_study: Boolean,
+    val short_feeds: Boolean, val adult_filter: Boolean, val multiwindow: Boolean)
+data class GuardApp(val app: String, val minutes: Int, val during_focus: Boolean)
