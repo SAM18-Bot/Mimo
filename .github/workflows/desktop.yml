@@ -29,6 +29,9 @@ jobs:
         uv pip install -r requirements_desktop.txt
         uv pip check
 
+    - name: Verify native Windows focus limits with a test window
+      run: python -m scripts.check_windows_limits
+
     - name: Build executable
       run: |
         python desktop/build.py

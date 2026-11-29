@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity android:name="com.mimo.app.FocusLimitFixture" android:exported="true"
+            android:label="Focus limit test fixture" android:theme="@android:style/Theme.Material.Light" />
+    </application>
+</manifest>
